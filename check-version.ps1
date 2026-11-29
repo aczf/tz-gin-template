@@ -1,14 +1,20 @@
-# PowerShell 脚本：检查本地版本是否为最新
-# 读取本地版本号
-$localVersion = Get-Content -Path "version.txt" -Raw
-# 获取远程版本号（从 GitHub 主分支 version.txt）
-$remoteVersion = Invoke-RestMethod -Uri "https://raw.githubusercontent.com/Asice-Cloud/tz-gin-template/master/version.txt"
+﻿# 检查本地版本是否与上游一致
+try {
+    $localVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'version.txt') -Raw -ErrorAction Stop).Trim()
+    $remoteVersion = ([string](Invoke-RestMethod -Uri 'https://raw.githubusercontent.com/Asice-Cloud/tz-gin-template/master/version.txt' -TimeoutSec 10 -ErrorAction Stop)).Trim()
+    if (!$localVersion -or !$remoteVersion) {
+        throw '本地或远程版本文件为空'
+    }
+} catch {
+    [Console]::Error.WriteLine("无法检查上游版本。$($_.Exception.Message)")
+    exit 1
+}
 
 Write-Host "本地版本: $localVersion"
-Write-Host "最新版本: $remoteVersion"
+Write-Host "上游版本: $remoteVersion"
 
 if ($localVersion -eq $remoteVersion) {
-    Write-Host "当前已是最新版本。"
+    Write-Host "本地版本与上游一致。"
 } else {
-    Write-Host "有新版本可用，请及时更新！"
+    Write-Host "本地版本与上游不同。"
 }

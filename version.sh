@@ -1,7 +1,18 @@
-local_version=$(cat version.txt)
-remote_version=$(curl -s https://raw.githubusercontent.com/Asice-Cloud/tz-gin-template/master/version.txt)
+#!/usr/bin/env sh
+script_dir=$(CDPATH= cd "$(dirname "$0")" && pwd) || exit 1
+local_version=$(tr -d '\r\n' < "$script_dir/version.txt") || exit 1
+if ! remote_version=$(curl -fsSL --max-time 10 https://raw.githubusercontent.com/Asice-Cloud/tz-gin-template/master/version.txt); then
+  echo "Could not read the upstream version." >&2
+  exit 1
+fi
+remote_version=$(printf '%s' "$remote_version" | tr -d '\r\n')
+if [ -z "$local_version" ] || [ -z "$remote_version" ]; then
+  echo "The local or remote version file is empty." >&2
+  exit 1
+fi
+
 if [ "$local_version" = "$remote_version" ]; then
-  echo "Already latest version: $local_version"
+  printf 'Local version matches upstream (%s).\n' "$local_version"
 else
-  echo "New version available: $remote_version (local: $local_version)"
+  printf 'Versions differ (local %s, upstream %s).\n' "$local_version" "$remote_version"
 fi
