@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"strings"
 	"template/config"
 	dblog "template/logger"
 	"time"
@@ -14,12 +15,32 @@ import (
 	gormlogger "gorm.io/gorm/logger"
 )
 
+// buildDSN 根据配置构建 MySQL 连接串。
+// 若显式提供 APP_MYSQL_DSN 则校验格式并确保启用 parseTime=true；否则通过驱动 Config 安全拼接并转义密码特殊字符。
 func buildDSN(cfg *config.AppConfig) (string, error) {
 	if cfg == nil {
 		return "", fmt.Errorf("config must not be nil")
 	}
 	if cfg.MysqlDSN != "" {
-		return cfg.MysqlDSN, nil
+		dsn := cfg.MysqlDSN
+		if _, err := mysqlDriver.ParseDSN(dsn); err != nil {
+			return "", fmt.Errorf("invalid APP_MYSQL_DSN")
+		}
+		// 仅在最后一个 `/` 后的查询串部分查找分隔符，避免误判账号密码中的 `?` 或 `&`
+		_, params, hasQuery := strings.Cut(dsn[strings.LastIndexByte(dsn, '/')+1:], "?")
+		for param := range strings.SplitSeq(params, "&") {
+			if key, _, hasValue := strings.Cut(param, "="); hasValue && key == "parseTime" {
+				return dsn, nil
+			}
+		}
+		separator := "?"
+		if hasQuery {
+			separator = ""
+			if params != "" {
+				separator = "&"
+			}
+		}
+		return dsn + separator + "parseTime=true", nil
 	}
 
 	mysqlConfig := mysqlDriver.NewConfig()
@@ -35,11 +56,12 @@ func buildDSN(cfg *config.AppConfig) (string, error) {
 	return mysqlConfig.FormatDSN(), nil
 }
 
+// buildGORMLogger 创建关联应用日志级别的 GORM 日志适配器。
 func buildGORMLogger(cfg *config.AppConfig) gormlogger.Interface {
 	return dblog.NewGormLogger(slog.Default(), cfg.LogLevel)
 }
 
-// Open 根据显式配置打开 MySQL 数据库连接、设置连接池并返回句柄。
+// Open 根据显式配置打开 MySQL 数据库连接、设置连接池参数并返回句柄。
 func Open(cfg *config.AppConfig) (*gorm.DB, error) {
 	dsn, err := buildDSN(cfg)
 	if err != nil {
@@ -56,6 +78,7 @@ func Open(cfg *config.AppConfig) (*gorm.DB, error) {
 		return nil, fmt.Errorf("get underlying sql.DB: %w", err)
 	}
 
+	// 配置连接池上限与生命周期，防止连接泄漏或长连接失效
 	sqlDB.SetMaxOpenConns(cfg.DBMaxOpenConns)
 	sqlDB.SetMaxIdleConns(cfg.DBMaxIdleConns)
 	sqlDB.SetConnMaxLifetime(cfg.DBConnMaxLifetime)
