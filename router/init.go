@@ -2,23 +2,21 @@ package router
 
 import (
 	"net/http"
+
 	"template/config"
 	"template/controller"
 
 	"github.com/gin-gonic/gin"
 )
 
-func NewServer() *http.Server {
+func NewServer(cfg *config.AppConfig) (*http.Server, error) {
 	r := gin.Default()
-	config.SetCORS(r)
-	config.InitSession(r)
-	InitRouter(r)
-	s := &http.Server{
-		Addr:    "0.0.0.0:8088",
-		Handler: r,
+	if err := config.SetCORS(r, cfg); err != nil {
+		return nil, err
 	}
-	return s
-
+	config.InitSession(r, cfg)
+	InitRouter(r)
+	return &http.Server{Addr: cfg.AppAddr, Handler: r}, nil
 }
 
 var ctr = controller.New()

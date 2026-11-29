@@ -17,8 +17,9 @@ type Response struct {
 }
 
 func ResponseNew(c *gin.Context, obj any) *Response {
-	session := sessions.Default(c)
-	if session.Save() != nil {
+	value, _ := c.Get(sessions.DefaultKey)
+	session, _ := value.(sessions.Session)
+	if session != nil && session.Save() != nil {
 		return &Response{
 			Success: false,
 			Message: "fail to save session",
