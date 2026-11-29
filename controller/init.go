@@ -1,7 +1,6 @@
 package controller
 
 import (
-	"encoding/gob"
 	"template/common"
 	"template/service"
 
@@ -33,7 +32,3 @@ func ResponseNew(c *gin.Context, obj any) *Response {
 }
 
 var srv = service.New()
-
-func init() {
-	gob.Register(UserSession{})
-}

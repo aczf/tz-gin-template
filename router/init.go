@@ -10,12 +10,10 @@ import (
 )
 
 func NewServer(cfg *config.AppConfig) (*http.Server, error) {
-	r := gin.Default()
-	if err := config.SetCORS(r, cfg); err != nil {
+	r := gin.New()
+	if err := InitRouter(r, cfg); err != nil {
 		return nil, err
 	}
-	config.InitSession(r, cfg)
-	InitRouter(r)
 	return &http.Server{Addr: cfg.AppAddr, Handler: r}, nil
 }
 

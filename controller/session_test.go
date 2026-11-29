@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -10,25 +11,29 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func setupRouter() *gin.Engine {
+type testProfile struct {
+	ID    int
+	Name  string
+	Roles []string
+	Meta  map[string]any
+}
+
+func init() {
+	RegisterSessionTypes(testProfile{})
+}
+
+func setupSessionRouter() *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	store := cookie.NewStore([]byte("secret"))
+	store := cookie.NewStore([]byte("0123456789abcdef0123456789abcdef"))
 	r.Use(sessions.Sessions("mysession", store))
 	return r
 }
 
-func TestSession_ComplexStruct(t *testing.T) {
-	r := setupRouter()
+func TestSession_ComplexStructAndLifecycle(t *testing.T) {
+	r := setupSessionRouter()
 
-	type Profile struct {
-		ID    int
-		Name  string
-		Roles []string
-		Meta  map[string]any
-	}
-
-	profile := Profile{
+	profile := testProfile{
 		ID:    101,
 		Name:  "bob",
 		Roles: []string{"admin", "user"},
@@ -36,76 +41,153 @@ func TestSession_ComplexStruct(t *testing.T) {
 	}
 
 	r.POST("/set_struct", func(c *gin.Context) {
-		SessionSet(c, "profile", profile)
-		c.String(200, "ok")
+		if err := SessionSet(c, "profile", profile); err != nil {
+			c.String(http.StatusInternalServerError, err.Error())
+			return
+		}
+		c.String(http.StatusOK, "ok")
 	})
 
 	r.GET("/get_struct", func(c *gin.Context) {
 		val := SessionGet(c, "profile")
 		if val == nil {
-			c.String(404, "not found")
+			c.String(http.StatusNotFound, "not found")
 			return
 		}
-		p, ok := val.(Profile)
+		p, ok := val.(testProfile)
 		if !ok {
-			c.String(500, "type error")
+			c.String(http.StatusInternalServerError, "type error")
 			return
 		}
-		c.JSON(200, p)
+		c.JSON(http.StatusOK, p)
 	})
 
 	r.POST("/update_struct", func(c *gin.Context) {
 		val := SessionGet(c, "profile")
 		if val == nil {
-			c.String(404, "not found")
+			c.String(http.StatusNotFound, "not found")
 			return
 		}
-		p := val.(Profile)
+		p := val.(testProfile)
 		p.Name = "alice"
 		p.Meta["age"] = 31
-		SessionUpdate(c, "profile", p)
-		c.String(200, "updated")
+		if err := SessionUpdate(c, "profile", p); err != nil {
+			c.String(http.StatusInternalServerError, err.Error())
+			return
+		}
+		c.String(http.StatusOK, "updated")
+	})
+
+	r.POST("/delete_struct", func(c *gin.Context) {
+		if err := SessionDelete(c, "profile"); err != nil {
+			c.String(http.StatusInternalServerError, err.Error())
+			return
+		}
+		c.String(http.StatusOK, "deleted")
+	})
+
+	r.POST("/clear", func(c *gin.Context) {
+		if err := SessionClear(c); err != nil {
+			c.String(http.StatusInternalServerError, err.Error())
+			return
+		}
+		c.String(http.StatusOK, "cleared")
 	})
 
 	// set struct
-	req := httptest.NewRequest("POST", "/set_struct", nil)
+	req := httptest.NewRequest(http.MethodPost, "/set_struct", nil)
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
-	if w.Code != 200 {
-		t.Fatalf("set struct failed: %d", w.Code)
+	if w.Code != http.StatusOK {
+		t.Fatalf("set struct failed: %d %s", w.Code, w.Body.String())
 	}
 	cookieVal := w.Header().Get("Set-Cookie")
+	if cookieVal == "" {
+		t.Fatalf("expected Set-Cookie after SessionSet")
+	}
 
-	// get struct
-	req = httptest.NewRequest("GET", "/get_struct", nil)
+	// read-only GET should not issue a new Set-Cookie
+	req = httptest.NewRequest(http.MethodGet, "/get_struct", nil)
 	req.Header.Set("Cookie", cookieVal)
 	w = httptest.NewRecorder()
 	r.ServeHTTP(w, req)
-	if newCookie := w.Header().Get("Set-Cookie"); newCookie != "" {
-		cookieVal = newCookie
+	if w.Header().Get("Set-Cookie") != "" {
+		t.Fatalf("expected read-only request not to re-issue Set-Cookie, got %q", w.Header().Get("Set-Cookie"))
 	}
 	if !strings.Contains(w.Body.String(), "bob") {
 		t.Fatalf("get struct failed: %s", w.Body.String())
 	}
 
 	// update struct
-	req = httptest.NewRequest("POST", "/update_struct", nil)
+	req = httptest.NewRequest(http.MethodPost, "/update_struct", nil)
 	req.Header.Set("Cookie", cookieVal)
 	w = httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	if newCookie := w.Header().Get("Set-Cookie"); newCookie != "" {
 		cookieVal = newCookie
 	}
-	if w.Code != 200 {
+	if w.Code != http.StatusOK {
 		t.Fatalf("update struct failed: %d", w.Code)
 	}
 
 	// get updated struct
-	req = httptest.NewRequest("GET", "/get_struct", nil)
+	req = httptest.NewRequest(http.MethodGet, "/get_struct", nil)
 	req.Header.Set("Cookie", cookieVal)
 	w = httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	if !strings.Contains(w.Body.String(), "alice") || !strings.Contains(w.Body.String(), "31") {
 		t.Fatalf("get updated struct failed: %s", w.Body.String())
+	}
+
+	// delete key
+	req = httptest.NewRequest(http.MethodPost, "/delete_struct", nil)
+	req.Header.Set("Cookie", cookieVal)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if newCookie := w.Header().Get("Set-Cookie"); newCookie != "" {
+		cookieVal = newCookie
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/get_struct", nil)
+	req.Header.Set("Cookie", cookieVal)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 after delete, got %d", w.Code)
+	}
+
+	// clear session
+	req = httptest.NewRequest(http.MethodPost, "/clear", nil)
+	req.Header.Set("Cookie", cookieVal)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("clear failed: %d", w.Code)
+	}
+}
+
+func TestSession_WithoutMiddlewareReturnsError(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.GET("/no-session", func(c *gin.Context) {
+		if got := SessionGet(c, "k"); got != nil {
+			t.Fatalf("expected nil from SessionGet, got %v", got)
+		}
+		if err := SessionSet(c, "k", "v"); err == nil {
+			t.Fatalf("expected error from SessionSet without middleware")
+		}
+		if err := SessionDelete(c, "k"); err == nil {
+			t.Fatalf("expected error from SessionDelete without middleware")
+		}
+		if err := SessionClear(c); err == nil {
+			t.Fatalf("expected error from SessionClear without middleware")
+		}
+		c.Status(http.StatusOK)
+	})
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/no-session", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", w.Code)
 	}
 }
