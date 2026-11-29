@@ -66,7 +66,7 @@ func run() error {
 	}
 
 	gin.SetMode(cfg.AppMode)
-	srv, err := router.NewServer(cfg)
+	srv, err := router.NewServer(cfg, db)
 	if err != nil {
 		return fmt.Errorf("init server: %w", err)
 	}

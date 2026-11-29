@@ -2,33 +2,17 @@ package controller
 
 import (
 	"template/common"
-	"template/service"
+	"template/logger"
 
-	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 )
 
-type Response struct {
-	Success bool   `json:"success"`
-	Data    any    `json:"data,omitempty"`
-	Message string `json:"message,omitempty"`
-	Code    uint64 `json:"code,omitempty"`
-}
-
-func ResponseNew(c *gin.Context, obj any) *Response {
-	value, _ := c.Get(sessions.DefaultKey)
-	session, _ := value.(sessions.Session)
-	if session != nil && session.Save() != nil {
-		return &Response{
-			Success: false,
-			Message: "fail to save session",
-			Code:    uint64(common.SysErr),
-		}
+// ResponseNew 构造统一的成功 JSON 响应。
+// 这里直接从 logger.RequestIDFromContext 读取追踪 ID 以避免与 middleware/role.go 形成循环依赖，且不在只读响应中无条件保存 Session。
+func ResponseNew(c *gin.Context, obj any) common.Response {
+	var reqID string
+	if c != nil && c.Request != nil {
+		reqID = logger.RequestIDFromContext(c.Request.Context())
 	}
-	return &Response{
-		Success: true,
-		Data:    obj,
-	}
+	return common.OK(obj, reqID)
 }
-
-var srv = service.New()

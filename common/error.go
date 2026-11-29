@@ -3,33 +3,9 @@ package common
 import (
 	"fmt"
 	"net/http"
-
-	"github.com/gin-gonic/gin"
 )
 
-// ErrNew 使用的错误类别，与现有接口的错误码一致。
-const (
-	ParamErr gin.ErrorType = iota + 3
-	SysErr
-	OpErr
-	AuthErr
-	LevelErr
-)
-
-var ErrorMapper = map[uint64]string{
-	1: "内部错误",
-	2: "公开错误",
-	3: "参数错误",
-	4: "系统错误",
-	5: "操作错误",
-	6: "鉴权错误",
-	7: "权限错误",
-}
-
-func ErrNew(err error, category gin.ErrorType) error {
-	return &gin.Error{Err: err, Type: category}
-}
-
+// 业务响应码规范：0 表示成功，其余为与 HTTP 状态码前三位对应的 5 位业务码。
 const (
 	CodeOK              = 0
 	CodeInvalidParam    = 40000
@@ -50,6 +26,7 @@ type AppError struct {
 	Err        error
 }
 
+// Error 返回包含业务码、对外提示与可选底层根因的格式化错误文本（供日志与排查使用）。
 func (e *AppError) Error() string {
 	if e == nil {
 		return ""
@@ -60,6 +37,7 @@ func (e *AppError) Error() string {
 	return fmt.Sprintf("[%d] %s", e.Code, e.Message)
 }
 
+// Unwrap 暴露底层根因错误，支持标准库 errors.Is 与 errors.As 链式判断。
 func (e *AppError) Unwrap() error {
 	if e == nil {
 		return nil
@@ -86,6 +64,7 @@ func Wrap(err error, httpStatus, code int, msg string) *AppError {
 	}
 }
 
+// BadRequest 构造 400 参数错误；msg 为空时使用默认提示。
 func BadRequest(msg string, err error) *AppError {
 	if msg == "" {
 		msg = "请求参数错误"
@@ -93,6 +72,7 @@ func BadRequest(msg string, err error) *AppError {
 	return Wrap(err, http.StatusBadRequest, CodeInvalidParam, msg)
 }
 
+// Unauthorized 构造 401 未认证或会话失效错误；msg 为空时使用默认提示。
 func Unauthorized(msg string, err error) *AppError {
 	if msg == "" {
 		msg = "您未登录或登录已过期"
@@ -100,6 +80,7 @@ func Unauthorized(msg string, err error) *AppError {
 	return Wrap(err, http.StatusUnauthorized, CodeUnauthorized, msg)
 }
 
+// Forbidden 构造 403 权限不足错误；msg 为空时使用默认提示。
 func Forbidden(msg string, err error) *AppError {
 	if msg == "" {
 		msg = "权限不足"
@@ -107,6 +88,7 @@ func Forbidden(msg string, err error) *AppError {
 	return Wrap(err, http.StatusForbidden, CodeForbidden, msg)
 }
 
+// NotFound 构造 404 资源不存在错误；msg 为空时使用默认提示。
 func NotFound(msg string, err error) *AppError {
 	if msg == "" {
 		msg = "资源不存在"
@@ -114,6 +96,7 @@ func NotFound(msg string, err error) *AppError {
 	return Wrap(err, http.StatusNotFound, CodeNotFound, msg)
 }
 
+// Conflict 构造 409 资源冲突错误；msg 为空时使用默认提示。
 func Conflict(msg string, err error) *AppError {
 	if msg == "" {
 		msg = "资源冲突"
@@ -121,6 +104,7 @@ func Conflict(msg string, err error) *AppError {
 	return Wrap(err, http.StatusConflict, CodeConflict, msg)
 }
 
+// PayloadTooLarge 构造 413 请求体超限错误；msg 为空时使用默认提示。
 func PayloadTooLarge(msg string, err error) *AppError {
 	if msg == "" {
 		msg = "请求体过大"
