@@ -8,7 +8,6 @@ import (
 
 func InitRouter(r *gin.Engine) {
 	r.Use(middleware.Error)
-	r.Use(middleware.GinLogger(), middleware.GinRecovery(true))
 	apiRouter := r.Group("/api")
 	{
 		// example
