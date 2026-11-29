@@ -6,6 +6,7 @@ package pkg
 
 import (
 	"reflect"
+	"sync"
 	"time"
 	"unsafe"
 )
@@ -157,25 +158,31 @@ func Memoize[T comparable, R any](fn func(T) R) func(T) R {
 	}
 }
 
-// Debounce在指定时间内只执行最后一次调用
+// Debounce 在指定时间内只执行最后一次调用
 func Debounce[T any](fn func(T), delay time.Duration) func(T) {
-	// 简化版本的防抖，实际项目中可能需要使用 time.Timer
-	var lastArgs T
-	var pending bool
+	var (
+		mu    sync.Mutex
+		timer *time.Timer
+	)
 
 	return func(args T) {
-		lastArgs = args
-		if !pending {
-			pending = true
-			go func() {
-				time.Sleep(delay)
-				if pending {
-					fn(lastArgs)
-				}
-				pending = false
-			}()
-			pending = false
+		mu.Lock()
+		defer mu.Unlock()
+		if timer != nil {
+			timer.Stop()
 		}
+		var next *time.Timer
+		next = time.AfterFunc(delay, func() {
+			mu.Lock()
+			if timer != next {
+				mu.Unlock()
+				return
+			}
+			timer = nil
+			mu.Unlock()
+			fn(args)
+		})
+		timer = next
 	}
 }
 

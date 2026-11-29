@@ -3,6 +3,7 @@ package pkg
 import (
 	"fmt"
 	"reflect"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -363,28 +364,36 @@ func TestOnce(t *testing.T) {
 
 // TestDebounce 测试Debounce函数
 func TestDebounce(t *testing.T) {
-	callCount := 0
+	var callCount atomic.Int32
+	done := make(chan int, 1)
 
 	fn := func(arg int) {
-		callCount++
-		// 简单记录调用，防抖的具体行为依赖实现
-		_ = arg
+		callCount.Add(1)
+		select {
+		case done <- arg:
+		default:
+		}
 	}
 
-	debouncedFn := Debounce(fn, 100*time.Millisecond)
+	debouncedFn := Debounce(fn, 50*time.Millisecond)
 
 	// 快速连续调用
 	debouncedFn(1)
 	debouncedFn(2)
 	debouncedFn(3)
 
-	// 等待防抖延迟
-	time.Sleep(150 * time.Millisecond)
+	select {
+	case got := <-done:
+		if got != 3 {
+			t.Fatalf("expected last arg 3, got %d", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for debounce callback")
+	}
 
-	// 由于防抖的实现比较简单，这里主要测试函数不会panic
-	// 实际的防抖行为可能需要更复杂的实现
-	if callCount < 0 {
-		t.Error("debounce function should not panic")
+	time.Sleep(80 * time.Millisecond)
+	if count := callCount.Load(); count != 1 {
+		t.Errorf("expected callCount=1, got %d", count)
 	}
 }
 
