@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"template/logger"
@@ -226,7 +227,7 @@ func LoadFromEnv() (*AppConfig, error) {
 		DBConnMaxLifetime:     dbConnMaxLifetime,
 	}
 
-	if _, err := corsConfig(cfg); err != nil {
+	if _, err := ParseAllowOrigins(cfg.AllowOrigins, cfg.AllowCredentials); err != nil {
 		return nil, err
 	}
 	return cfg, nil
@@ -318,9 +319,62 @@ func envInt64Pos(key string, fallback int64) (int64, error) {
 	return parsed, nil
 }
 
+// 匹配 gin-contrib/cors 使用的正则格式（形如 /pattern/flags）。
+var corsOriginRegexp = regexp.MustCompile(`^/(.+)/[gimuy]?$`)
+
+// SplitList 按 `|` 切分并清洗配置项列表，自动去除首尾空白并忽略空项。
+func SplitList(s string) []string {
+	var values []string
+	for value := range strings.SplitSeq(s, "|") {
+		if value = strings.TrimSpace(value); value != "" {
+			values = append(values, value)
+		}
+	}
+	return values
+}
+
+// ParseAllowOrigins 解析并校验跨域来源配置，提前在启动期拦截空列表、非法正则及凭据通配符组合。
+func ParseAllowOrigins(raw string, allowCredentials bool) ([]string, error) {
+	origins := SplitList(raw)
+	if len(origins) == 0 {
+		return nil, errors.New("invalid APP_ALLOW_ORIGINS: must not be empty")
+	}
+	for _, origin := range origins {
+		// 浏览器标准禁止携带凭据（Cookie/Authorization）时使用通配符 "*"
+		if origin == "*" {
+			if allowCredentials {
+				return nil, errors.New("APP_ALLOW_ORIGINS cannot contain '*' when APP_ALLOW_CREDENTIALS is true")
+			}
+			continue
+		}
+		lower := strings.ToLower(origin)
+		scheme := origin
+		// gin-contrib/cors 在请求期会先转小写再编译正则，这里提前验证语法避免运行期 panic
+		if match := corsOriginRegexp.FindStringSubmatch(lower); match != nil {
+			if _, err := regexp.Compile(match[1]); err != nil {
+				return nil, fmt.Errorf("invalid APP_ALLOW_ORIGINS entry %q: %w", origin, err)
+			}
+			if strings.Contains(origin, "*") {
+				continue
+			}
+			// 初始化时库会按原文检查协议，正则可以用 ^ 开头和 https?://。
+			if match := corsOriginRegexp.FindStringSubmatch(origin); match != nil {
+				scheme = strings.TrimPrefix(strings.Replace(match[1], "?", "", 1), "^")
+			}
+		} else if strings.Contains(origin, "*") {
+			// 库对含 * 的配置不检查协议大小写。
+			scheme = lower
+		}
+		if !strings.HasPrefix(scheme, "http://") && !strings.HasPrefix(scheme, "https://") {
+			return nil, fmt.Errorf("invalid APP_ALLOW_ORIGINS entry %q: expected an HTTP(S) origin or origin pattern", origin)
+		}
+	}
+	return origins, nil
+}
+
 // parseTrustedProxies 解析以 `|` 分隔的可信反向代理 IP 或 CIDR 列表。
 func parseTrustedProxies(raw string) ([]string, error) {
-	proxies := split(raw)
+	proxies := SplitList(raw)
 	if len(proxies) == 0 {
 		return nil, nil
 	}

@@ -165,16 +165,18 @@ func TestLoadFromEnv_Validation(t *testing.T) {
 
 	t.Run("CORS origins trim spaces and preserve regular expressions", func(t *testing.T) {
 		clearConfigEnv(t)
-		t.Setenv("APP_ALLOW_ORIGINS", `https://example.com | /^https://[a-z]+\.example\.com$/ | `)
+		t.Setenv("APP_ALLOW_ORIGINS", `https://example.com | /^https?://[a-z]+\.example\.com$/ | `)
 		cfg, err := LoadFromEnv()
 		if err != nil {
 			t.Fatal(err)
 		}
-		corsCfg, err := corsConfig(cfg)
-		if err != nil || len(corsCfg.AllowOrigins) != 2 || corsCfg.AllowOrigins[1] != `/^https://[a-z]+\.example\.com$/` {
-			t.Fatalf("unexpected origins: %v, err=%v", corsCfg.AllowOrigins, err)
+		origins, err := ParseAllowOrigins(cfg.AllowOrigins, cfg.AllowCredentials)
+		if err != nil || len(origins) != 2 || origins[1] != `/^https?://[a-z]+\.example\.com$/` {
+			t.Fatalf("unexpected origins: %v, err=%v", origins, err)
 		}
-		for _, invalid := range []string{"not-an-origin", "/^https://[/", "|"} {
+		for _, invalid := range []string{
+			"not-an-origin", "/^https://[/", "|", "HTTPS://example.com", "/^ftp://example.com$/",
+		} {
 			t.Setenv("APP_ALLOW_ORIGINS", invalid)
 			if _, err := LoadFromEnv(); err == nil {
 				t.Errorf("expected invalid origin %q to fail", invalid)

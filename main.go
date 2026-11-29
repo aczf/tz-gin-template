@@ -8,8 +8,10 @@ import (
 	"os/signal"
 	"syscall"
 	"template/config"
+	"template/logger"
 	"template/model"
 	"template/router"
+	"template/service/validator"
 
 	"github.com/gin-gonic/gin"
 )
@@ -35,7 +37,15 @@ func run() error {
 	}
 
 	// 2. 初始化全局 slog 日志器
-	_, logCloser, err := config.InitLogger(cfg)
+	_, logCloser, err := logger.Init(logger.Options{
+		Level:      cfg.LogLevel,
+		Prod:       cfg.AppProd,
+		FilePath:   cfg.LogFile,
+		MaxSizeMB:  cfg.LogMaxSizeMB,
+		MaxBackups: cfg.LogMaxBackups,
+		MaxAgeDays: cfg.LogMaxAgeDays,
+		Compress:   cfg.LogCompress,
+	})
 	if err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
@@ -48,7 +58,7 @@ func run() error {
 	defer func() { _ = closeLog() }()
 
 	// 3. 初始化请求参数校验器及本地化错误翻译器
-	if err := config.InitValidator(cfg); err != nil {
+	if err := validator.InitValidator(cfg.AppLanguage); err != nil {
 		return fmt.Errorf("init validator: %w", err)
 	}
 

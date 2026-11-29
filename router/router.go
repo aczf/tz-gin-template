@@ -18,11 +18,15 @@ func InitRouter(r *gin.Engine, cfg *config.AppConfig, db *gorm.DB) error {
 	r.Use(middleware.Recovery(nil, !cfg.AppProd))
 	r.Use(middleware.SecurityHeaders())
 
-	if err := config.SetCORS(r, cfg); err != nil {
+	corsMiddleware, err := middleware.CORS(cfg)
+	if err != nil {
 		return err
 	}
+	r.Use(corsMiddleware)
 	r.Use(middleware.BodyLimit(cfg.MaxBodyBytes))
-	config.InitSession(r, cfg)
+	if cfg.SessionEnabled {
+		r.Use(middleware.Session(cfg))
+	}
 	r.Use(middleware.Error(nil))
 
 	// 显式装配 Service 与 Controller 实例，消除包级全局变量耦合
