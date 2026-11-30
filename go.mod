@@ -3,6 +3,7 @@ module template
 go 1.27.0
 
 require (
+	github.com/caarlos0/env/v11 v11.4.2
 	github.com/gin-contrib/cors v1.7.11
 	github.com/gin-contrib/sessions v1.1.4
 	github.com/gin-gonic/gin v1.12.0

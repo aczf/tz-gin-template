@@ -183,4 +183,45 @@ func TestLoadFromEnv_Validation(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("blank env values fall back to defaults and password preserves whitespace", func(t *testing.T) {
+		clearConfigEnv(t)
+		t.Setenv("APP_PROD", "   ")
+		t.Setenv("APP_ADDR", "  ")
+		t.Setenv("APP_MYSQL_PASS", " p@ss ")
+		t.Setenv("APP_TRUSTED_PROXIES", "127.0.0.1 | 10.0.0.0/8 | ")
+
+		cfg, err := LoadFromEnv()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cfg.AppProd || cfg.AppMode != "debug" || cfg.AppAddr != ":8088" {
+			t.Fatalf("expected defaults for blank values, got %+v", cfg)
+		}
+		if cfg.MysqlPass != " p@ss " {
+			t.Fatalf("expected APP_MYSQL_PASS to preserve whitespace, got %q", cfg.MysqlPass)
+		}
+		if len(cfg.TrustedProxies) != 2 || cfg.TrustedProxies[0] != "127.0.0.1" || cfg.TrustedProxies[1] != "10.0.0.0/8" {
+			t.Fatalf("unexpected TrustedProxies: %v", cfg.TrustedProxies)
+		}
+	})
+
+	t.Run("numeric and duration bounds", func(t *testing.T) {
+		cases := []struct {
+			key string
+			val string
+		}{
+			{"HTTP_READ_TIMEOUT", "0s"},
+			{"HTTP_MAX_BODY_BYTES", "0"},
+			{"APP_MYSQL_MAX_OPEN_CONNS", "-1"},
+			{"APP_MYSQL_CONN_MAX_LIFETIME", "-5s"},
+		}
+		for _, tc := range cases {
+			clearConfigEnv(t)
+			t.Setenv(tc.key, tc.val)
+			if _, err := LoadFromEnv(); err == nil {
+				t.Errorf("expected %s=%s to fail validation", tc.key, tc.val)
+			}
+		}
+	})
 }
