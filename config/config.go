@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"os"
 	"regexp"
+	"runtime"
 	"strings"
 	"template/logger"
 	"time"
@@ -83,14 +84,20 @@ func Load(envFiles ...string) (*AppConfig, error) {
 		if file == "" {
 			continue
 		}
-		if _, err := os.Stat(file); err != nil {
+		values, err := godotenv.Read(file)
+		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {
 				continue
 			}
-			return nil, fmt.Errorf("stat env file %q: %w", file, err)
-		}
-		if err := godotenv.Load(file); err != nil {
 			return nil, fmt.Errorf("load env file %q: %w", file, err)
+		}
+		for key, value := range values {
+			// 按操作系统的规则判断变量是否已设置，保留进程环境的优先级。
+			if _, exists := os.LookupEnv(key); !exists {
+				if err := os.Setenv(key, value); err != nil {
+					return nil, fmt.Errorf("set %q from env file %q: %w", key, file, err)
+				}
+			}
 		}
 	}
 
@@ -120,6 +127,10 @@ func normalizedEnv() map[string]string {
 		key, val, ok := strings.Cut(entry, "=")
 		if !ok {
 			continue
+		}
+		// Windows 环境变量名不区分大小写，解析器按标签名精确查找。
+		if runtime.GOOS == "windows" {
+			key = strings.ToUpper(key)
 		}
 		if key == "APP_MYSQL_PASS" {
 			out[key] = val

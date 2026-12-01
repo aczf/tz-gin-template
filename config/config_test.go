@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -88,6 +89,31 @@ func TestLoad_EnvOverridesDotEnv(t *testing.T) {
 	}
 	if cfg.MysqlName != "from_process" {
 		t.Fatalf("expected process env to override .env, got %q", cfg.MysqlName)
+	}
+}
+
+func TestWindowsEnvNamesIgnoreCase(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows environment names are case-insensitive")
+	}
+	clearConfigEnv(t)
+	t.Setenv("app_prod", "true")
+	t.Setenv("APP_SESSION_ENABLED", "false")
+	t.Setenv("app_mysql_pass", " test ")
+	cfg, err := LoadFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.AppProd || cfg.MysqlPass != " test " {
+		t.Error("mixed-case environment variables lost their values")
+	}
+	path := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(path, []byte("APP_PROD=false\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = Load(path)
+	if err != nil || !cfg.AppProd || os.Getenv("APP_PROD") != "true" {
+		t.Fatalf("process environment must take precedence over .env, err=%v", err)
 	}
 }
 
