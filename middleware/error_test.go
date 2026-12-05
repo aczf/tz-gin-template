@@ -12,14 +12,14 @@ import (
 	"testing"
 
 	"template/common"
-	"template/service/validator"
+	"template/validator"
 
 	"github.com/gin-gonic/gin"
 )
 
 func TestErrorMiddleware(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	if err := validator.InitValidator("zh"); err != nil {
+	if err := validator.Init("zh"); err != nil {
 		t.Fatalf("init validator: %v", err)
 	}
 

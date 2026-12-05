@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"template/common"
-	vl "template/service/validator"
+	vl "template/validator"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"

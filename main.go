@@ -11,7 +11,7 @@ import (
 	"template/logger"
 	"template/model"
 	"template/router"
-	"template/service/validator"
+	"template/validator"
 
 	"github.com/gin-gonic/gin"
 )
@@ -58,7 +58,7 @@ func run() error {
 	defer func() { _ = closeLog() }()
 
 	// 3. 初始化请求参数校验器及本地化错误翻译器
-	if err := validator.InitValidator(cfg.AppLanguage); err != nil {
+	if err := validator.Init(cfg.AppLanguage); err != nil {
 		return fmt.Errorf("init validator: %w", err)
 	}
 

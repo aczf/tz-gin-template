@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"template/common"
 	"template/config"
-	"template/service/validator"
+	"template/validator"
 	"testing"
 	"time"
 
@@ -115,7 +115,7 @@ func TestServeListener_GracefulShutdownWaitsInFlight(t *testing.T) {
 
 func TestEngine_RoutesAndMiddlewareRegression(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	if err := validator.InitValidator("zh"); err != nil {
+	if err := validator.Init("zh"); err != nil {
 		t.Fatalf("init validator: %v", err)
 	}
 
