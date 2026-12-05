@@ -12,7 +12,6 @@ import (
 	mysqlDriver "github.com/go-sql-driver/mysql"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
-	gormlogger "gorm.io/gorm/logger"
 )
 
 // buildDSN 根据配置构建 MySQL 连接串。
@@ -56,11 +55,6 @@ func buildDSN(cfg *config.AppConfig) (string, error) {
 	return mysqlConfig.FormatDSN(), nil
 }
 
-// buildGORMLogger 创建关联应用日志级别的 GORM 日志适配器。
-func buildGORMLogger(cfg *config.AppConfig) gormlogger.Interface {
-	return dblog.NewGormLogger(slog.Default(), cfg.LogLevel)
-}
-
 // Open 根据显式配置打开 MySQL 数据库连接、设置连接池参数并返回句柄。
 func Open(cfg *config.AppConfig) (*gorm.DB, error) {
 	dsn, err := buildDSN(cfg)
@@ -68,7 +62,7 @@ func Open(cfg *config.AppConfig) (*gorm.DB, error) {
 		return nil, err
 	}
 
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{Logger: buildGORMLogger(cfg)})
+	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{Logger: dblog.NewGormLogger(slog.Default(), cfg.LogLevel)})
 	if err != nil {
 		return nil, err
 	}

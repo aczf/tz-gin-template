@@ -81,20 +81,25 @@ func getSession(c *gin.Context) (sessions.Session, error) {
 	return session, nil
 }
 
+// saveSession 修改并保存当前请求的 Session，统一处理未启用检查与保存错误。
+func saveSession(c *gin.Context, mutate func(sessions.Session)) error {
+	session, err := getSession(c)
+	if err != nil {
+		return err
+	}
+	mutate(session)
+	if err := session.Save(); err != nil {
+		return fmt.Errorf("session save: %w", err)
+	}
+	return nil
+}
+
 // SessionSet 写入并保存 Session，返回保存错误而不是终止进程。
 func SessionSet(c *gin.Context, name string, body any) error {
 	if body == nil {
 		return nil
 	}
-	session, err := getSession(c)
-	if err != nil {
-		return err
-	}
-	session.Set(name, body)
-	if err := session.Save(); err != nil {
-		return fmt.Errorf("session save: %w", err)
-	}
-	return nil
+	return saveSession(c, func(s sessions.Session) { s.Set(name, body) })
 }
 
 // SessionUpdate 更新指定 Session 键值并保存。
@@ -104,26 +109,10 @@ func SessionUpdate(c *gin.Context, name string, body any) error {
 
 // SessionClear 清空当前 Session 并保存。
 func SessionClear(c *gin.Context) error {
-	session, err := getSession(c)
-	if err != nil {
-		return err
-	}
-	session.Clear()
-	if err := session.Save(); err != nil {
-		return fmt.Errorf("session save: %w", err)
-	}
-	return nil
+	return saveSession(c, func(s sessions.Session) { s.Clear() })
 }
 
 // SessionDelete 删除指定 Session 键并保存。
 func SessionDelete(c *gin.Context, name string) error {
-	session, err := getSession(c)
-	if err != nil {
-		return err
-	}
-	session.Delete(name)
-	if err := session.Save(); err != nil {
-		return fmt.Errorf("session save: %w", err)
-	}
-	return nil
+	return saveSession(c, func(s sessions.Session) { s.Delete(name) })
 }

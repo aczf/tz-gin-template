@@ -8,10 +8,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const (
-	RequestIDHeader     = "X-Request-ID" // 透传及返回给客户端的追踪 ID HTTP 头名
-	RequestIDContextKey = "request_id"   // Gin Context 中保存追踪 ID 的键名
-)
+// 透传及返回给客户端的追踪 ID HTTP 头名。
+const RequestIDHeader = "X-Request-ID"
 
 // RequestID 为每个请求分配或透传安全的请求追踪 ID，写入响应头与上下文。
 func RequestID() gin.HandlerFunc {
@@ -21,22 +19,16 @@ func RequestID() gin.HandlerFunc {
 			id = generateRequestID()
 		}
 
-		c.Set(RequestIDContextKey, id)
 		c.Header(RequestIDHeader, id)
 		c.Request = c.Request.WithContext(logger.WithRequestID(c.Request.Context(), id))
 		c.Next()
 	}
 }
 
-// GetRequestID 从 Gin 上下文读取当前请求的追踪 ID。
+// GetRequestID 从请求上下文读取当前请求的追踪 ID。
 func GetRequestID(c *gin.Context) string {
-	if c == nil {
+	if c == nil || c.Request == nil {
 		return ""
-	}
-	if id, ok := c.Get(RequestIDContextKey); ok {
-		if s, ok := id.(string); ok {
-			return s
-		}
 	}
 	return logger.RequestIDFromContext(c.Request.Context())
 }

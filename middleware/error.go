@@ -26,10 +26,7 @@ func Error(l *slog.Logger) gin.HandlerFunc {
 			return
 		}
 
-		targetLogger := l
-		if targetLogger == nil {
-			targetLogger = slog.Default()
-		}
+		targetLogger := resolveLogger(l)
 
 		reqID := GetRequestID(c)
 		last := c.Errors.Last()

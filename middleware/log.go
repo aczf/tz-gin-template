@@ -14,6 +14,14 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// resolveLogger 在未传入自定义 logger 时回退到全局 slog.Default()。
+func resolveLogger(l *slog.Logger) *slog.Logger {
+	if l == nil {
+		return slog.Default()
+	}
+	return l
+}
+
 // AccessLog 同步记录结构化 HTTP 访问日志，不缓存或输出敏感请求头/查询串/请求体。
 func AccessLog(l *slog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -21,10 +29,7 @@ func AccessLog(l *slog.Logger) gin.HandlerFunc {
 		// 同步等待后续中间件与 Handler 执行完，确保拿到的状态码与响应字节数已最终确定
 		c.Next()
 
-		targetLogger := l
-		if targetLogger == nil {
-			targetLogger = slog.Default()
-		}
+		targetLogger := resolveLogger(l)
 
 		status := c.Writer.Status()
 		bytesOut := c.Writer.Size()
@@ -62,10 +67,7 @@ func Recovery(l *slog.Logger, stack bool) gin.HandlerFunc {
 				return
 			}
 
-			targetLogger := l
-			if targetLogger == nil {
-				targetLogger = slog.Default()
-			}
+			targetLogger := resolveLogger(l)
 
 			brokenPipe := isBrokenPipe(rec)
 			attrs := []slog.Attr{

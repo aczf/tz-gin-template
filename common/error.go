@@ -47,11 +47,7 @@ func (e *AppError) Unwrap() error {
 
 // New 构造不附带底层根因的 AppError。
 func New(httpStatus, code int, msg string) *AppError {
-	return &AppError{
-		HTTPStatus: httpStatus,
-		Code:       code,
-		Message:    msg,
-	}
+	return Wrap(nil, httpStatus, code, msg)
 }
 
 // Wrap 构造包装底层错误的 AppError。
