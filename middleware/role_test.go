@@ -5,8 +5,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"template/controller"
-
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
@@ -20,15 +18,15 @@ func TestCheckRole(t *testing.T) {
 	r.Use(Error(nil))
 
 	r.POST("/login-user", func(c *gin.Context) {
-		_ = controller.SessionSet(c, "user-session", controller.UserSession{ID: 1, Username: "u", Level: 1})
+		_ = SessionSet(c, "user-session", UserSession{ID: 1, Username: "u", Level: 1})
 		c.Status(http.StatusOK)
 	})
 	r.POST("/login-admin", func(c *gin.Context) {
-		_ = controller.SessionSet(c, "user-session", controller.UserSession{ID: 2, Username: "a", Level: 10})
+		_ = SessionSet(c, "user-session", UserSession{ID: 2, Username: "a", Level: 10})
 		c.Status(http.StatusOK)
 	})
 	r.POST("/login-corrupt", func(c *gin.Context) {
-		_ = controller.SessionSet(c, "user-session", "not-a-user-session")
+		_ = SessionSet(c, "user-session", "not-a-user-session")
 		c.Status(http.StatusOK)
 	})
 	r.GET("/admin", CheckRole(5), func(c *gin.Context) {

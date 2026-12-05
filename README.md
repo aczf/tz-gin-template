@@ -61,7 +61,7 @@ tz-gin提供了部分简单的示例代码，其放在 `*-example.go`下，作�
 
 ## session
 
-使用 `controller/session.go` 下提供的函数进行 session 的处理（写操作返回 `error`，自定义结构体需在启动时通过 `controller.RegisterSessionTypes` 注册），session 的密钥应在**生产环境**中通过**环境变量**形式传入 `APP_SECRET`
+使用 `middleware/session.go` 下提供的函数进行 session 的处理（写操作返回 `error`，自定义结构体需在启动时通过 `middleware.RegisterSessionTypes` 注册），session 的密钥应在**生产环境**中通过**环境变量**形式传入 `APP_SECRET`
 
 ## model
 
