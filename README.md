@@ -2,14 +2,18 @@
 
 gin应用示例
 
-## tz-gin-cli
+## 热重载
 
-tz-gin-cli的热更新 `tz-gin run`
+使用 [`github.com/air-verse/air`](https://github.com/air-verse/air) 进行热重载，配置文件为 [`.air.toml`](.air.toml)。首次使用需先全局安装：
+
+```
+go install github.com/air-verse/air@latest
+```
 
 ## 快速预览
 
 ```
-tz-gin run
+air
 ```
 
 ## 目录结构

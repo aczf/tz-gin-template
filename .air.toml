@@ -1,0 +1,33 @@
+# Air 热重载配置文件（使用 `air` 启动）
+root = "."
+# Air 退出时只清理自己的构建目录。
+tmp_dir = "tmp/air"
+
+[build]
+# 默认构建与启动命令（Linux / macOS）
+cmd = "go build -o ./tmp/air/main ."
+entrypoint = ["./tmp/air/main"]
+
+# 编译失败日志保存在 tmp_dir 内
+log = "build-errors.log"
+
+# 仅监听 Go 源码与本地开发环境变量文件
+include_ext = ["go"]
+include_file = [".env"]
+exclude_dir = ["tmp", "log", "sql", "vendor", ".git"]
+exclude_regex = ["_test\\.go$"]
+exclude_unchanged = true
+
+# 变更防抖与停机控制（毫秒 / 时长）
+delay = 1000
+stop_on_error = true
+send_interrupt = true
+kill_delay = "500ms"
+
+# Windows 平台构建与可执行文件后缀覆盖
+[build.windows]
+cmd = "go build -o ./tmp/air/main.exe ."
+entrypoint = ["./tmp/air/main.exe"]
+
+[misc]
+clean_on_exit = true
